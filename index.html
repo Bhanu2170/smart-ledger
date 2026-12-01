@@ -1,1 +1,1029 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#1f6f5c">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; worker-src 'self' blob:; connect-src 'self'; form-action 'none'; base-uri 'none'; object-src 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="application-name" content="Ledger">
+<meta name="apple-mobile-web-app-title" content="Ledger">
+<title>Ledger</title>
+<style>
+:root{
+  --bg:#eef2ef;--card:#fff;--ink:#14262b;--mute:#5d6f72;--line:#cfdad6;
+  --acc:#1f6f5c;--accbg:#dcefe8;--due:#b4421f;--duebg:#f8e4dc;
+  --radius:10px;--shadow:0 2px 10px rgba(20,38,43,.05);
+}
+@media (prefers-color-scheme:dark){
+  :root{
+    --bg:#0f1716;--card:#162220;--ink:#e6efec;--mute:#8fa39e;--line:#263834;
+    --acc:#38a88d;--accbg:#18332c;--due:#e86f4c;--duebg:#381e17;
+  }
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;transition:background .2s,color .2s}
+.wrap{max-width:880px;margin:0 auto;padding:16px 16px 48px;container-type:inline-size}
+.top{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+h1{font:700 28px/1.15 Georgia,"Times New Roman",serif;margin:0 0 2px}
+.sub{color:var(--mute);margin:0 0 14px;font-size:15px}
+.badge{display:inline-flex;align-items:center;gap:5px;font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.5px;padding:2px 8px;border-radius:99px;background:var(--accbg);color:var(--acc);vertical-align:middle;margin-left:6px}
+.load{background:var(--card);border:2px dashed var(--line);border-radius:var(--radius);padding:14px 16px;display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;box-shadow:var(--shadow);transition:border-color .15s,background .15s}
+.load.drag{border-color:var(--acc);background:var(--accbg)}
+.load small{color:var(--mute);display:block}
+button{font:inherit;cursor:pointer;border-radius:8px;border:1px solid var(--acc);background:var(--acc);color:#fff;padding:8px 14px;font-weight:500;transition:opacity .15s,transform .1s}
+button:active{transform:scale(.98)}
+button.ghost{background:transparent;color:var(--acc)}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #6bb7a2;outline-offset:2px}
+#stats{display:none;gap:10px;margin:12px 0;flex-wrap:wrap;view-transition-name:stats-bar}
+.stat{flex:1 1 145px;background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:10px 14px;box-shadow:var(--shadow)}
+.stat span{color:var(--mute);font-size:13px;display:block}
+.stat strong{font:700 21px Georgia,serif}
+.stat.due strong{color:var(--due)}
+#chat{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);min-height:250px;max-height:52vh;overflow:auto;padding:14px;margin-top:12px;box-shadow:var(--shadow);scroll-behavior:smooth}
+.m{margin:0 0 12px;max-width:94%;padding:10px 14px;border-radius:10px;overflow-x:auto;animation:fadeIn .18s ease-out}
+@keyframes fadeIn{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+.m.u{margin-left:auto;background:var(--acc);color:#fff}
+.m.b{background:var(--bg);border:1px solid var(--line)}
+.m table{border-collapse:collapse;margin:8px 0 2px;width:100%;font-size:14.5px}
+.m th,.m td{text-align:left;padding:5px 10px 5px 0;border-bottom:1px solid var(--line)}
+.m td.n,.m th.n{text-align:right;padding-right:0;font-variant-numeric:tabular-nums}
+.m a{color:var(--acc);font-weight:600}
+.tag{display:inline-block;padding:1px 9px;border-radius:99px;font-size:12.5px;font-weight:600}
+.tag.ok{background:var(--accbg);color:var(--acc)}
+.tag.due{background:var(--duebg);color:var(--due)}
+.chips,.tools{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0 0;align-items:center}
+.chips button{background:var(--card);color:var(--ink);border-color:var(--line);font-size:13.5px;padding:5px 11px}
+.ask{display:flex;gap:8px;margin-top:10px}
+.ask input{flex:1;font:inherit;padding:10px 12px;border:1px solid var(--line);border-radius:8px;min-width:0;background:var(--card);color:var(--ink)}
+#mic{width:46px;padding:0;font-size:20px}
+#mic.on{background:var(--due);border-color:var(--due);animation:pulse 1.2s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.6}}
+.tools label{color:var(--mute);font-size:14px;display:inline-flex;align-items:center;gap:5px;cursor:pointer}
+.hint{color:var(--mute);font-size:13px;margin-top:12px}
+#lock{position:fixed;inset:0;background:var(--bg);z-index:10;display:flex;align-items:center;justify-content:center;padding:20px;view-transition-name:vault-lock}
+#lock[hidden]{display:none}
+.lbox{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:24px;max-width:400px;width:100%;box-shadow:0 12px 32px rgba(0,0,0,.12)}
+.lbox h1{font-size:24px}
+.lbox input{width:100%;font:inherit;padding:10px 12px;border:1px solid var(--line);border-radius:8px;margin:8px 0;background:var(--bg);color:var(--ink)}
+.lbox button{width:100%;margin-top:4px}
+.pw{position:relative}
+.pw input{padding-right:48px}
+.lbox .eye{position:absolute;right:4px;top:12px;width:40px;height:34px;padding:0;background:transparent;border:0;color:var(--mute);display:flex;align-items:center;justify-content:center;margin:0}
+#lockmsg{color:var(--mute);font-size:14px;min-height:20px;margin:6px 0}
+#lockmsg.err{color:var(--due)}
+.hb{display:flex;gap:8px}
+.tools select{font:inherit;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);font-size:14px}
+.lbox .lnk{background:transparent;color:var(--acc);border:0;margin-top:8px;text-decoration:underline;font-size:14px;padding:4px}
+#codebox{font:700 20px/1.4 ui-monospace,Consolas,monospace;letter-spacing:2px;text-align:center;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:14px;margin:10px 0;user-select:all;word-break:break-all}
+</style>
+</head>
+<body>
 
+<div id="lock" hidden>
+  <div class="lbox">
+    <h1 id="locktitle">Ledger</h1>
+    <p id="lockmsg"></p>
+    <input id="rc" autocomplete="off" placeholder="Recovery code (XXXX-XXXX-XXXX-XXXX)" hidden>
+    <div class="pw" id="pw">
+      <input id="pin" type="password" autocomplete="off" placeholder="Password">
+      <button type="button" id="eye" class="eye" aria-label="Show password">👁</button>
+    </div>
+    <input id="pin2" type="password" autocomplete="off" placeholder="Repeat password" hidden>
+    <div id="codebox" hidden></div>
+    <button id="go">Unlock</button>
+    <button id="alt" class="lnk" hidden></button>
+    <button id="rst" class="lnk" hidden></button>
+    <input type="file" id="rf" accept=".ledger,.json" hidden>
+    <button id="wipe" class="lnk" hidden></button>
+  </div>
+</div>
+
+<div class="wrap">
+  <div class="top">
+    <div>
+      <h1>Ledger <span class="badge">AES-256 · IndexedDB</span></h1>
+      <p class="sub" id="sub">Ask or update your records by typing or speaking.</p>
+    </div>
+    <div class="hb">
+      <button class="ghost" id="langb">తెలుగు</button>
+    </div>
+  </div>
+
+  <div class="load" id="drop">
+    <div>
+      <b id="fname">No data yet</b>
+      <small id="ldesc">Drop a CSV, JSON, or .ledger backup file here, or start adding people</small>
+    </div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <input type="file" id="file" accept=".csv,.tsv,.txt,.json,.ledger" hidden>
+      <button id="pick">Choose file</button>
+      <button class="ghost" id="sample">Try sample</button>
+    </div>
+  </div>
+
+  <div id="stats"></div>
+  <div id="chat" aria-live="polite"></div>
+  <div class="chips" id="chips"></div>
+
+  <div class="ask">
+    <button id="mic" title="Speak" aria-label="Speak">🎤</button>
+    <input id="q" placeholder="Ask, or say: Ravi paid 1000 today" autocomplete="off">
+    <button id="send">Send</button>
+  </div>
+
+  <div class="tools">
+    <label><input type="checkbox" id="spk"> <span id="spkt">Read answers aloud</span></label>
+    <button class="ghost" id="undo">Undo</button>
+    <button class="ghost" id="enc">Encrypted backup</button>
+    <button class="ghost" id="exp">Plain CSV</button>
+    <button class="ghost" id="lk">Lock now</button>
+    <button class="ghost" id="chg">Change password</button>
+    <button class="ghost" id="nrc">New recovery code</button>
+    <select id="vl" aria-label="Voice language">
+      <option value="en-IN">English voice</option>
+      <option value="te-IN">తెలుగు voice</option>
+    </select>
+  </div>
+  <p class="hint" id="hint">Your data stays on this device in IndexedDB, encrypted via Web Crypto AES-256-GCM, and auto-locks after 2 minutes of inactivity.</p>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+let lang = "en";
+try { lang = localStorage.getItem("ledger_lang") || "en"; } catch(e){}
+const L = (e, t) => lang === "te" ? t : e;
+const transition = fn => document.startViewTransition ? document.startViewTransition(fn) : fn();
+
+let people = [], hist = [], docs = [], tables = [], trade = null;
+const rs = n => "₹" + Math.round(n).toLocaleString("en-IN");
+const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const num = v => { const x = parseFloat(String(v||"").replace(/[^0-9.\-]/g,"")); return isNaN(x) ? 0 : x; };
+const cap = s => s.replace(/\b[a-z]/g, c => c.toUpperCase());
+const pad = n => String(n).padStart(2,"0");
+const fmt = d => pad(d.getDate()) + "/" + pad(d.getMonth()+1) + "/" + d.getFullYear();
+
+const SAMPLE = "Name,Total,Date,Paid\nRavi,10000,05/09/2026,1000\nRavi,10000,19/09/2026,1000\nRavi,10000,03/10/2026,1000\nSuresh,5000,01/10/2026,2500\nSuresh,5000,25/10/2026,2500\nLakshmi,20000,10/08/2026,5000\nLakshmi,20000,12/09/2026,5000\nKiran,8000,,0\n";
+const HELP2 = () => L("<br><b>With a JSON file:</b> “how many employees”, “total salary”, “average salary by dept”, “highest salary”, “salary above 35000”, “show Ravi”, “fields”.","<br><b>JSON ఫైల్ ఉంటే:</b> “how many employees”, “total salary”, “salary by dept”, “highest salary”, “salary above 35000”, “show Ravi”, “fields చూపించు”.");
+const HELP = () => L(`<b>You can say:</b><br>• “How much does Ravi owe?”<br>• “Ravi paid 1000 today” or “Received 500 from Suresh on 12/11”<br>• “Set Ravi total to 12000”<br>• “Add person Mohan total 15000”<br>• “Who paid this month?”, “Who owes the most?”<br>• “Undo”, “Download CSV”<br>Telugu works too: “Ravi entha ivvali?”, “Ravi ivala 1000 ichadu”, “evaru ivvali”.`,
+`<b>ఇలా చెప్పవచ్చు:</b><br>• “రవి ఎంత ఇవ్వాలి?” / “Ravi entha ivvali”<br>• “రవి ఈరోజు 1000 ఇచ్చాడు” / “Ravi ivala 1000 ichadu”<br>• “రవి మొత్తం 12000” (total మార్చడానికి)<br>• “కొత్త person Mohan total 15000”<br>• “ఎవరు ఇవ్వాలి?”, “ఈ నెల ఎవరు ఇచ్చారు?”<br>• “వెనక్కి” (undo), “download CSV”`);
+
+/* ============================================================================
+   1. ADVANCED STORAGE: INDEXEDDB ENGINE
+   ============================================================================ */
+const DB = {
+  name: "LedgerVaultDB", store: "vault",
+  open(){
+    return new Promise((res, rej) => {
+      const req = indexedDB.open(this.name, 1);
+      req.onupgradeneeded = () => req.result.createObjectStore(this.store);
+      req.onsuccess = () => res(req.result);
+      req.onerror = () => rej(req.error);
+    });
+  },
+  async get(k){
+    const db = await this.open();
+    return new Promise((res, rej) => {
+      const tx = db.transaction(this.store, "readonly");
+      const req = tx.objectStore(this.store).get(k);
+      req.onsuccess = () => res(req.result);
+      req.onerror = () => rej(req.error);
+    });
+  },
+  async set(k, v){
+    const db = await this.open();
+    return new Promise((res, rej) => {
+      const tx = db.transaction(this.store, "readwrite");
+      tx.objectStore(this.store).put(v, k);
+      tx.oncomplete = () => res();
+      tx.onerror = () => rej(tx.error);
+    });
+  },
+  async clear(){
+    const db = await this.open();
+    return new Promise((res, rej) => {
+      const tx = db.transaction(this.store, "readwrite");
+      tx.objectStore(this.store).clear();
+      tx.oncomplete = () => res();
+      tx.onerror = () => rej(tx.error);
+    });
+  }
+};
+
+/* ============================================================================
+   2. ADVANCED SECURITY: WEB CRYPTO API (PBKDF2 + AES-256-GCM)
+   ============================================================================ */
+const CryptoVault = {
+  enc: new TextEncoder(),
+  dec: new TextDecoder(),
+  b64(buf){ return btoa(String.fromCharCode(...new Uint8Array(buf))); },
+  unb64(str){ return Uint8Array.from(atob(str), c => c.charCodeAt(0)); },
+  genCode(){
+    const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+    const rnd = crypto.getRandomValues(new Uint8Array(16));
+    let out = "";
+    for (let i = 0; i < 16; i++){
+      if (i > 0 && i % 4 === 0) out += "-";
+      out += chars[rnd[i] % chars.length];
+    }
+    return out;
+  },
+  async deriveKey(secret, salt){
+    const base = await crypto.subtle.importKey("raw", this.enc.encode(secret), "PBKDF2", false, ["deriveKey"]);
+    return crypto.subtle.deriveKey(
+      { name: "PBKDF2", salt, iterations: 100000, hash: "SHA-256" },
+      base,
+      { name: "AES-GCM", length: 256 },
+      false,
+      ["encrypt", "decrypt"]
+    );
+  },
+  async encryptObj(obj, secret){
+    const salt = crypto.getRandomValues(new Uint8Array(16));
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+    const key = await this.deriveKey(secret, salt);
+    const cipher = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, this.enc.encode(JSON.stringify(obj)));
+    return { v: 2, s: this.b64(salt), iv: this.b64(iv), ct: this.b64(cipher) };
+  },
+  async decryptObj(pkg, secret){
+    const key = await this.deriveKey(secret, this.unb64(pkg.s));
+    const plain = await crypto.subtle.decrypt({ name: "AES-GCM", iv: this.unb64(pkg.iv) }, key, this.unb64(pkg.ct));
+    return JSON.parse(this.dec.decode(plain));
+  }
+};
+
+let sessionPass = null, idleTimer = null;
+function resetIdle(){
+  clearTimeout(idleTimer);
+  if (sessionPass) idleTimer = setTimeout(() => lockNow(), 120000);
+}
+["pointerdown","keydown","touchstart"].forEach(ev => window.addEventListener(ev, resetIdle, { passive: true }));
+
+async function persist(){
+  if (!sessionPass) return;
+  const payload = { people, docs, trade };
+  const encData = await CryptoVault.encryptObj(payload, sessionPass);
+  await DB.set("data", encData);
+}
+
+/* ============================================================================
+   3. WEB WORKER: OFF-MAIN-THREAD CSV & JSON PARSER
+   ============================================================================ */
+const workerCode = `
+self.onmessage = e => {
+  const { id, type, text } = e.data;
+  if (type === "csv") {
+    const first = text.split(/\\r?\\n/)[0] || "";
+    const d = first.includes("\\t") ? "\\t" : (first.split(";").length > first.split(",").length ? ";" : ",");
+    const rows = []; let row = [], cell = "", q = false;
+    for (let i = 0; i < text.length; i++){
+      const c = text[i];
+      if (q){ if (c === '"'){ if (text[i+1] === '"'){ cell += '"'; i++; } else q = false; } else cell += c; }
+      else if (c === '"') q = true;
+      else if (c === d){ row.push(cell); cell = ""; }
+      else if (c === "\\n" || c === "\\r"){ if (c === "\\r" && text[i+1] === "\\n") i++; row.push(cell); rows.push(row); row = []; cell = ""; }
+      else cell += c;
+    }
+    if (cell || row.length){ row.push(cell); rows.push(row); }
+    self.postMessage({ id, result: rows.filter(r => r.some(x => x.trim())) });
+  } else if (type === "json") {
+    try { self.postMessage({ id, result: JSON.parse(text) }); }
+    catch(err) { self.postMessage({ id, error: err.message }); }
+  }
+};
+`;
+const parserWorker = new Worker(URL.createObjectURL(new Blob([workerCode], { type: "application/javascript" })));
+let wSeq = 0;
+function runWorker(type, text){
+  return new Promise((res, rej) => {
+    const id = ++wSeq;
+    const handler = e => {
+      if (e.data.id !== id) return;
+      parserWorker.removeEventListener("message", handler);
+      if (e.data.error) rej(new Error(e.data.error)); else res(e.data.result);
+    };
+    parserWorker.addEventListener("message", handler);
+    parserWorker.postMessage({ id, type, text });
+  });
+}
+
+/* ============================================================================
+   4. NLU & TRANSLITERATION ENGINE (ENGLISH + TELUGU)
+   ============================================================================ */
+const TC = "k kh g gh ng ch chh j jh ny t th d dh n t th d dh n - p ph b bh m y r r l l l v sh sh s h".split(" ");
+const TV = "a aa i ee u oo ru lu - e e ai - o o au".split(" ");
+const TM = "aa i ee u oo ru ru - e e ai - o o au".split(" ");
+function tl(s){
+  if (!/[\u0C00-\u0C7F]/.test(s)) return s;
+  let o = "";
+  for (let i = 0; i < s.length; i++){
+    const c = s.charCodeAt(i);
+    if (c >= 0xC15 && c <= 0xC39 && TC[c-0xC15] !== "-"){
+      o += TC[c-0xC15]; const n = s.charCodeAt(i+1);
+      if (n >= 0xC3E && n <= 0xC4C && TM[n-0xC3E] !== "-"){ o += TM[n-0xC3E]; i++; }
+      else if (n === 0xC4D) i++; else o += "a";
+    } else if (c >= 0xC05 && c <= 0xC14 && TV[c-0xC05] !== "-") o += TV[c-0xC05];
+    else if (c === 0xC02 || c === 0xC01) o += "m"; else if (c === 0xC03) o += "h";
+    else if (c >= 0xC66 && c <= 0xC6F) o += (c - 0xC66);
+    else if (c === 0xC4D || (c >= 0xC3E && c <= 0xC4C)) {} else o += s[i];
+  }
+  return o;
+}
+const ph = s => tl(s).toLowerCase().replace(/[^a-z\s]/g, " ").replace(/h/g, "").replace(/w/g, "v").replace(/(.)\1+/g, "$1").replace(/e/g, "i").replace(/o/g, "u");
+function lev(a, b){ const d = [...Array(b.length+1).keys()]; for (let i = 1; i <= a.length; i++){ let p = d[0]; d[0] = i; for (let j = 1; j <= b.length; j++){ const t = d[j]; d[j] = Math.min(d[j]+1, d[j-1]+1, p + (a[i-1] === b[j-1] ? 0 : 1)); p = t; } } return d[b.length]; }
+
+const SYN = [
+ [/\b(?:ivvaledu|ivvaledhu|kattaledu|i(?:ch|cch|chch)aa?ledu)\b/g, " not paid "],
+ [/\bi(?:ch|cch|chch)(?:aa?|i|esaa?)(?:du|ru|[mn]?di|nu)\b|\bkattaa?(?:du|ru|ndi)\b|\bpeyid\b|\bisaadu\b/g, " paid "],
+ [/\bt(?:ee|i|e)sukunn(?:aa?|anu)\b|\bv(?:a|aa)(?:ch|cch|chch)(?:i(?:nadi|[mn]?di)|aa?yi|aru|aadu)\b|\bjamaa?(?:indi)?\b|\bris[ei]+vd?\b/g, " received "],
+ [/\bivvaa?l(?:i|si|sindi)\b/g, " must give "],
+ [/\b(?:emta|enta|entha)a?\b/g, " how much "],
+ [/\bev(?:aru|ari)\w*\b/g, " who "],
+ [/\b(?:migil\w*|migul\w*|baa?k(?:i|ee)|inka)\b/g, " remaining "],
+ [/\bmot+a?m\b|\bto+tal\w*\b/g, " total "],
+ [/\bvasoo?l\w*\b/g, " collected "],
+ [/\b(?:andar\w*|andari\w*|anni)\b/g, " everyone "],
+ [/\bch(?:oo|u)pi[mn]ch\w*|\bchupu\b/g, " show "],
+ [/\bcheppu\w*\b|\bcheppandi\b/g, " tell "],
+ [/\bpoo?rthi?ga\b|\bpoo?rthi\b|\bpooti\b/g, " fully "],
+ [/\bee? nela(?:lo)?\b/g, " this month "],
+ [/\b(?:gata|gatha|poina) nela\b/g, " last month "],
+ [/\bninna\w*\b/g, " yesterday "],
+ [/\b(?:ivaa?la|ivvaa?la|eeroju|ee roju|e roju|eroju|nedu)\b/g, " today "],
+ [/\b(?:nundi|nunchi|daggara)\b/g, " from "],
+ [/\bkott?h?a\b|\bkrotta\b/g, " new "],
+ [/\b(?:venakki|venaka|raddu)\b/g, " undo "],
+ [/\bsahaa?ya?m\b/g, " help "],
+ [/\bpendi?m?g\b/g, " pending "]
+];
+const NUM = { okati:1, oka:1, onti:1, rendu:2, remdu:2, moodu:3, mudu:3, nalugu:4, naalugu:4, aidu:5, ayidu:5, aaru:6, aru:6, edu:7, eedu:7, enimidi:8, tommidi:9, padi:10 };
+function norm(raw){
+  let s = tl(raw).toLowerCase();
+  s = s.replace(/\b(okati|oka|onti|rendu|remdu|moodu|mudu|nalugu|naalugu|aidu|ayidu|aaru|aru|edu|eedu|enimidi|tommidi|padi)\s+(velu|veelu|vela|vandalu|laksha\w*|lakh\w*)/g, (m, a, b) => NUM[a] + " " + b);
+  SYN.forEach(([r, t]) => { s = s.replace(r, t); });
+  return s.replace(/\s+/g, " ").trim();
+}
+function amountIn(q){
+  const s = q.replace(/\d{1,2}[\/\-.]\d{1,2}(?:[\/\-.]\d{2,4})?/g, " ");
+  const m = s.match(/(\d[\d,]*(?:\.\d+)?)\s*(k|thousand|velu|vela|veelu|lakhs?|lakshalu|laksha|vandalu|hundred)?\b/);
+  if (m){ let v = num(m[1]); if (m[2]) v *= /^(k|thou|vel|vee)/.test(m[2]) ? 1000 : /^lak/.test(m[2]) ? 100000 : 100; return v; }
+  if (/\bveyy?i\b/.test(s)) return 1000;
+  if (/\b(laksha|lakshalu|lakh)\b/.test(s)) return 100000;
+  if (/\bvanda\b/.test(s)) return 100;
+  return 0;
+}
+const SUF = /^(?:ki|ku|ni|nu|tu|gari|garu|la|lu|ga|gi|i|a|u|nundi|nunchi)+$/;
+function findPeople(q){
+  const qt = ph(q).split(/\s+/).filter(Boolean), hits = [];
+  people.forEach(p => {
+    let s = 0;
+    ph(p.name).split(/\s+/).filter(t => t.length >= 2).forEach(t => qt.forEach(w => {
+      if (w === t) s += 3; else if (t.length >= 3 && w.startsWith(t) && SUF.test(w.slice(t.length))) s += 2.5; else if (t.length >= 5 && w.length >= 5 && lev(w, t) <= 1) s += 2;
+    }));
+    if (s) hits.push({ p, s });
+  });
+  return hits.sort((a, b) => b.s - a.s);
+}
+
+/* ============================================================================
+   5. DATA PROCESSING: CSV, GENERIC JSON & TRADE LEDGERS
+   ============================================================================ */
+function dateVal(s){
+  const m = String(s).match(/(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{2,4})/);
+  if (m){ let y = +m[3]; if (y < 100) y += 2000; return new Date(y, +m[2]-1, +m[1]).getTime(); }
+  const t = Date.parse(s); return isNaN(t) ? 0 : t;
+}
+function build(rows){
+  if (!rows || rows.length < 2) return null;
+  const h = rows[0].map(x => x.toLowerCase().trim());
+  let nameI = h.findIndex(x => /name|person|party|customer/.test(x)); if (nameI < 0) nameI = 0;
+  const totalI = h.findIndex(x => /total|agreed|loan|target|promised|full/.test(x));
+  let paidI = h.findIndex((x,i) => i !== totalI && /paid|receiv|payment|given|install|credit/.test(x));
+  if (paidI < 0) paidI = h.findIndex((x,i) => i !== totalI && /amount/.test(x));
+  const dateI = h.findIndex(x => /date|day/.test(x));
+  const map = {};
+  rows.slice(1).forEach(r => {
+    const name = (r[nameI] || "").trim(); if (!name) return;
+    const p = map[name.toLowerCase()] || (map[name.toLowerCase()] = { name, total: 0, pays: [] });
+    if (totalI >= 0) p.total = Math.max(p.total, num(r[totalI]));
+    const amt = paidI >= 0 ? num(r[paidI]) : 0;
+    if (amt > 0) p.pays.push({ date: dateI >= 0 ? (r[dateI] || "").trim() : "", amt });
+  });
+  const a = Object.values(map); return a.length ? a : null;
+}
+
+const isTrade = j => j && typeof j === "object" && !Array.isArray(j) && Array.isArray(j.transactions || j.trades || j.orders || j.invoices);
+function buildTrade(j){
+  const list = j.transactions || j.trades || j.orders || j.invoices || [];
+  return {
+    title: j.company || j.business || j.title || "Trade Ledger",
+    items: list.map(x => ({
+      party: x.party || x.customer || x.vendor || x.name || "Unknown",
+      type: (x.type || "sale").toLowerCase(),
+      amount: num(x.amount || x.total || 0),
+      paid: num(x.paid || 0),
+      date: x.date || ""
+    }))
+  };
+}
+function renderTrade(){
+  const sales = trade.items.filter(x => /sale|sell|out|invoice/.test(x.type)).reduce((s,x)=>s+x.amount,0);
+  const purch = trade.items.filter(x => /purch|buy|in|expense/.test(x.type)).reduce((s,x)=>s+x.amount,0);
+  $("stats").style.display = "flex";
+  $("stats").innerHTML = `<div class="stat"><span>${L("Entries","నమోదులు")}</span><strong>${trade.items.length}</strong></div><div class="stat"><span>${L("Sales","అమ్మకాలు")}</span><strong>${rs(sales)}</strong></div><div class="stat"><span>${L("Purchases","కొనుగోళ్లు")}</span><strong>${rs(purch)}</strong></div><div class="stat"><span>${L("Net","నికర మొత్తం")}</span><strong>${rs(sales - purch)}</strong></div>`;
+  $("fname").textContent = trade.title + " (" + trade.items.length + ")";
+  $("chips").innerHTML = "";
+  [L("Show summary","సారాంశం చూపించు"), L("Fields","ఫీల్డ్స్"), L("Help","సహాయం")].forEach(x => {
+    const b = document.createElement("button"); b.textContent = x; b.onclick = () => ask(x); $("chips").appendChild(b);
+  });
+}
+
+const STOP = new Set("the a an of in on at for to is are was were be by with and or me my show list tell give get what which who whom how much many all every any please from this that those these there their his her its has have had do does did can you i it as per each wise whose where when everyone must".split(" ").map(ph));
+const INT = new Set("total sum average avg mean highest lowest maximum minimum max min most least top count number altogether overall remaining pending today yesterday month paid received".split(" ").map(ph));
+const MONEY = /amount|price|paid|salary|fee|cost|balance|due|rent|bill|pay|income|rs|inr|total|value|rate/i, IDL = /(^|[^a-z])(id|no|num|number|code|year|pin|zip|phone|mobile|sno|serial)([^a-z]|$)/i;
+const CMP = /(above|over|more than|greater than|exceeds|at least|below|under|less than|at most)\s+(\S+(?:\s*(?:k|thousand|lakhs?|velu|laksha))?)/;
+const isNum = v => typeof v === "number" || (typeof v === "string" && /^[\s\d.,\-₹$]+$/.test(v) && /\d/.test(v));
+const nv = v => typeof v === "number" ? v : parseFloat(String(v).replace(/[^0-9.\-]/g, ""));
+const cm = (a, b) => { a = a.replace(/s$/, ""); b = b.replace(/s$/, ""); return a === b || (a.length >= 4 && b.length >= 4 && (a.startsWith(b) || b.startsWith(a))); };
+const fv = (c, v) => (MONEY.test(c.k) ? "₹" : "") + Number(v).toLocaleString("en-IN", { maximumFractionDigits: 2 });
+const cell = (v, c) => v === undefined ? "" : typeof v === "number" && !(c && IDL.test(c.k)) ? v.toLocaleString("en-IN") : esc(String(v).slice(0, 80));
+
+function flat(o, p, out){
+  for (const k in o){
+    const v = o[k], key = p ? p + "." + k : k;
+    if (v === null || v === undefined) continue;
+    if (Array.isArray(v)){ if (v.every(x => x === null || typeof x !== "object")) out[key] = v.join(", "); else out["#" + key] = v; }
+    else if (typeof v === "object") flat(v, key, out);
+    else out[key] = v;
+  }
+  return out;
+}
+function put(acc, name, rows){ const t = acc.find(x => x.name === name); if (t) rows.forEach(r => t.rows.push(r)); else acc.push({ name, rows }); }
+function walk(node, name, parent, acc){
+  if (Array.isArray(node)){
+    const objs = node.filter(x => x && typeof x === "object" && !Array.isArray(x));
+    if (!objs.length){ if (node.length) put(acc, name, node.map(v => ({ value: v }))); return; }
+    const rows = [];
+    objs.forEach(o => {
+      const f = flat(o, "", Object.create(null)), lk = Object.keys(f).find(k => /(^|\.)(name|party|title|customer|vendor|product)$/i.test(k)), label = lk ? f[lk] : Object.values(f).find(v => typeof v === "string" && !/^\d{4}-\d{2}-\d{2}/.test(v));
+      Object.keys(f).filter(k => k[0] === "#").forEach(k => { walk(f[k], name + "." + k.slice(1), label, acc); delete f[k]; });
+      if (parent !== undefined) f._in = parent;
+      rows.push(f);
+    });
+    put(acc, name, rows);
+  } else if (node && typeof node === "object"){
+    const subs = Object.keys(node).filter(k => Array.isArray(node[k]) && node[k].some(x => x && typeof x === "object"));
+    subs.forEach(k => walk(node[k], k, undefined, acc));
+    const rest = {}; Object.keys(node).forEach(k => { if (!subs.includes(k)) rest[k] = node[k]; });
+    const f = flat(rest, "", Object.create(null)); Object.keys(f).filter(k => k[0] === "#").forEach(k => delete f[k]);
+    if (Object.keys(f).length) put(acc, "info", [f]);
+  }
+}
+function fin(t){
+  const seen = new Set(), keys = [];
+  t.rows.forEach(r => Object.keys(r).forEach(k => { if (!seen.has(k)){ seen.add(k); keys.push(k); } }));
+  t.cols = keys.slice(0, 60).map(k => {
+    let n = 0, c = 0; t.rows.forEach(r => { if (r[k] !== undefined){ c++; if (isNum(r[k])) n++; } });
+    const numeric = c > 0 && n / c >= .8, id = IDL.test(k);
+    return { k, num: numeric && !id, toks: ph(k === "_in" ? "in name parent" : k.replace(/([a-z])([A-Z])/g, "$1 $2").replace(/[._\[\]]/g, " ")).split(/\s+/).filter(Boolean) };
+  });
+  t.index = new Map();
+  t.cols.filter(c => !c.num).forEach(c => t.rows.forEach((r, i) => {
+    const v = r[c.k]; if (v === undefined) return;
+    const s = String(v); (typeof v === "boolean" ? (v ? ["true", "yes", ...c.toks] : ["false", "no", "not", ...c.toks.map(x => "un" + x)]) : [...ph(s).split(/\s+/), ...(s.match(/\d+/g) || [])]).forEach(w => { if (w.length < 2) return; let st = t.index.get(w); if (!st) t.index.set(w, st = new Set()); st.add(i); });
+  }));
+  return t;
+}
+function indexDocs(){ const acc = []; trade = null; docs.forEach(d => { walk(d.data, d.name.replace(/\.[^.]+$/, ""), undefined, acc); if (isTrade(d.data)) trade = buildTrade(d.data); }); tables = acc.map(fin); }
+function renderJson(){
+  const totalRows = tables.reduce((s,t)=>s+t.rows.length,0);
+  $("stats").style.display = "flex";
+  $("stats").innerHTML = `<div class="stat"><span>${L("Tables","టేబుళ్లు")}</span><strong>${tables.length}</strong></div><div class="stat"><span>${L("Total rows","మొత్తం వరుసలు")}</span><strong>${totalRows}</strong></div>`;
+  $("fname").textContent = docs.map(d => d.name).join(", ");
+  $("chips").innerHTML = "";
+  [L("Fields","ఫీల్డ్స్"), L("Show all","అన్నీ చూపించు"), L("Help","సహాయం")].forEach(x => {
+    const b = document.createElement("button"); b.textContent = x; b.onclick = () => ask(x); $("chips").appendChild(b);
+  });
+}
+const describe = () => tables.map(t => `<b>${esc(t.name)}</b> (${t.rows.length} ${L("rows","వరుసలు")})<br>${t.cols.map(c => esc(c.k)).join(", ")}`).join("<br><br>") + "<br><br>" + L("Try: “how many …”, “total FIELD”, “highest FIELD”, “FIELD above 5000”, “show NAME”, “FIELD by FIELD”.","ఇలా అడగండి: “how many …”, “total FIELD”, “highest FIELD”, “FIELD above 5000”, “show NAME”.");
+const card = (T, r) => "<table>" + T.cols.filter(c => r[c.k] !== undefined).slice(0, 40).map(c => `<tr><th>${esc(c.k)}</th><td>${cell(r[c.k], c)}</td></tr>`).join("") + "</table>";
+
+function askDocs(q){
+  if (!tables.length) return null;
+  if (/\b(fields?|columns?|keys|structure|schema|what data|what .*contain)\b/.test(q)) return describe();
+  const qq = q.replace(new RegExp(CMP.source, "g"), " ").replace(/\bnot (\w+)/g, "un$1");
+  const words = [...new Set([...ph(qq).split(/\s+/), ...(qq.match(/\d+/g) || [])])].filter(w => w.length >= 2 && !STOP.has(w));
+  const tn = t => ph(t.name.replace(/[._-]/g, " ")).split(/\s+/).filter(Boolean);
+  const gm0 = q.match(/\b(?:by|per|each|wise)\s+(\w+)|\b(\w+)\s+wise\b/), gw0 = gm0 ? ph(gm0[1] || gm0[2]) : null;
+  let T = null, best = -1;
+  tables.forEach(t => { let s = 0; const nt = tn(t); const mt = nt.filter(x => words.some(w => w !== gw0 && cm(w, x))).length; if (mt && mt === nt.length) s += 2; words.forEach(w => { if (w !== gw0 && nt.some(x => cm(w, x))) s += 3; if (t.cols.some(c => c.toks.some(x => cm(w, x)))) s += 1; if (t.cols.some(c => c.num && c.toks.some(x => cm(w, x)))) s += 1; if (t.index.has(w)) s += 2; }); if (s > best || (s === best && T && t.name.split(".").length < T.name.split(".").length)){ best = s; T = t; } });
+  if (best <= 0) T = tables.reduce((a, b) => b.rows.length > a.rows.length ? b : a);
+  const nt = tn(T), used = [], sets = [];
+  words.forEach(w => {
+    if (nt.some(x => cm(w, x))) return;
+    if (T.cols.some(c => c.toks.some(x => cm(w, x))) && !T.index.has(w)) return;
+    let s = T.index.get(w);
+    if (!s && w.length >= 5 && !INT.has(w)){ for (const [k, v] of T.index) if (Math.abs(k.length - w.length) <= 1 && lev(k, w) <= 1){ s = v; break; } }
+    if (s){ sets.push(s); used.push(w); }
+  });
+  let idx = T.rows.map((_, i) => i); sets.forEach(s => { idx = idx.filter(i => s.has(i)); });
+  const numc = T.cols.filter(c => c.num), ncol = numc.find(c => c.toks.some(x => words.some(w => cm(w, x)))) || null, dcol = ncol || numc[0] || null;
+  const cmp = q.match(CMP);
+  if (cmp && dcol){ const val = amountIn(cmp[2]), op = /^(above|over|more|greater|exceeds)/.test(cmp[1]) ? ">" : cmp[1] === "at least" ? ">=" : cmp[1] === "at most" ? "<=" : "<"; idx = idx.filter(i => { const v = nv(T.rows[i][dcol.k]); return op === ">" ? v > val : op === ">=" ? v >= val : op === "<" ? v < val : v <= val; }); }
+  const rows = idx.map(i => T.rows[i]), n = rows.length;
+  const sum0 = /\b(total|sum|altogether|overall)\b/.test(q), avg = /\b(average|avg|mean)\b/.test(q), mx = /\b(highest|maximum|max|most|largest|biggest|top|costliest|oldest|latest|longest)\b/.test(q), mn = /\b(lowest|minimum|min|least|smallest|cheapest|youngest|earliest|shortest)\b/.test(q), cnt = /\b(how many|count|number of)\b/.test(q), sum = sum0 && !mx && !mn;
+  const hdr = `<small>${esc(T.name)}${used.length ? " · " + esc(used.join(", ")) : ""}${cmp ? " · " + esc(cmp[0]) : ""}</small><br>`;
+  if (!n) return hdr + L("No rows match.","ఏ వరుసా సరిపోలలేదు.");
+  const gm = q.match(/\b(?:by|per|each|wise)\s+(\w+)|\b(\w+)\s+wise\b/), gw = gm && ph(gm[1] || gm[2]);
+  const gcol = gw && T.cols.find(c => !c.num && c.toks.some(x => cm(gw, x)));
+  if (gcol){
+    const m = new Map(); rows.forEach(r => { const k = r[gcol.k] === undefined ? "—" : String(r[gcol.k]), a = m.get(k) || { n: 0, s: 0 }; a.n++; if (dcol) a.s += nv(r[dcol.k]) || 0; m.set(k, a); });
+    const useNum = dcol && (ncol || sum || avg) && !cnt;
+    const list = [...m].map(([k, a]) => [k, useNum ? (avg ? a.s / a.n : a.s) : a.n]).sort((x, y) => y[1] - x[1]).slice(0, 30);
+    return hdr + `<table><tr><th>${esc(gcol.k)}</th><th class="n">${useNum ? esc(dcol.k) + (avg ? " (avg)" : "") : L("Count","సంఖ్య")}</th></tr>` + list.map(([k, v]) => `<tr><td>${esc(k)}</td><td class="n">${useNum ? fv(dcol, v) : v}</td></tr>`).join("") + "</table>";
+  }
+  if (cnt) return hdr + `<b>${n}</b> ${L("rows","వరుసలు")}`;
+  if ((sum || avg) && dcol){
+    const vals = rows.map(r => nv(r[dcol.k])).filter(v => !isNaN(v)), s = vals.reduce((a, b) => a + b, 0);
+    return hdr + `${avg ? L("Average","సగటు") : L("Total","మొత్తం")} ${esc(dcol.k)}: <b>${fv(dcol, avg ? s / vals.length : s)}</b> (${vals.length} ${L("rows","వరుసలు")}${ncol ? "" : "; " + L("using field","ఫీల్డ్") + " “" + esc(dcol.k) + "”"})`;
+  }
+  if ((mx || mn) && dcol){
+    const ok = rows.filter(r => !isNaN(nv(r[dcol.k]))).sort((a, b) => mx ? nv(b[dcol.k]) - nv(a[dcol.k]) : nv(a[dcol.k]) - nv(b[dcol.k]));
+    if (ok.length) return hdr + `${mx ? L("Highest","అత్యధికం") : L("Lowest","అత్యల్పం")} ${esc(dcol.k)}: <b>${fv(dcol, nv(ok[0][dcol.k]))}</b>` + card(T, ok[0]);
+  }
+  if (n === 1) return hdr + card(T, rows[0]);
+  const mc = T.cols.filter(c => c.toks.some(x => words.some(w => cm(w, x))));
+  const lc = T.cols.find(c => /name|title|product|item/i.test(c.k)) || T.cols.find(c => !c.num && c.k !== "_in") || T.cols[0];
+  const cols = (mc.length ? [lc, ...mc.filter(c => c !== lc)] : T.cols.slice(0, 5)).slice(0, 6);
+  return hdr + `${n} ${L("rows","వరుసలు")}` + "<table><tr>" + cols.map(c => `<th>${esc(c.k)}</th>`).join("") + "</tr>" + rows.slice(0, 10).map(r => "<tr>" + cols.map(c => `<td>${cell(r[c.k], c)}</td>`).join("") + "</tr>").join("") + "</table>" + (n > 10 ? L(`…and ${n - 10} more. Ask for a total, count or a narrower filter.`,`…ఇంకా ${n - 10} ఉన్నాయి. మొత్తం, count లేదా ఇంకా ఖచ్చితమైన ఫిల్టర్ అడగండి.`) : "");
+}
+
+async function loadCSV(text, name){
+  const rows = await runWorker("csv", text);
+  const built = build(rows);
+  if (!built){ say(L("Could not find valid columns in that CSV.","ఆ CSV లో సరైన కాలమ్‌లు కనిపించలేదు."), "b"); return; }
+  snap(); people = built; docs = []; tables = []; trade = null;
+  refresh();
+  say(L(`Loaded <b>${people.length}</b> people from <b>${esc(name)}</b>.`, `<b>${esc(name)}</b> నుండి <b>${people.length}</b> మంది వివరాలు లోడ్ అయ్యాయి.`), "b");
+}
+
+async function loadJSON(text, name){
+  let j;
+  try { j = await runWorker("json", text); }
+  catch(e){ say(L("That isn’t valid JSON.","ఇది సరైన JSON కాదు."), "b"); return; }
+  if (j && j.v === 2 && j.ct && j.iv && j.s){
+    importEncrypted(j); return;
+  }
+  const acc = []; walk(j, name.replace(/\.[^.]+$/, ""), undefined, acc);
+  if (!acc.length){ say(L("I couldn’t find any records in that JSON.","ఆ JSON లో రికార్డులు కనిపించలేదు."), "b"); return; }
+  snap();
+  if (Array.isArray(j) && j.length && typeof j[0] === "object" && ("name" in j[0] || "Name" in j[0]) && ("total" in j[0] || "Total" in j[0])){
+    people = j.map(r => ({
+      name: String(r.name || r.Name || "").trim(),
+      total: num(r.total || r.Total || 0),
+      pays: Array.isArray(r.pays) ? r.pays : (num(r.paid || r.Paid) > 0 ? [{ date: r.date || r.Date || "", amt: num(r.paid || r.Paid) }] : [])
+    })).filter(p => p.name);
+    docs = []; tables = []; trade = null;
+    refresh();
+    say(L(`Loaded <b>${people.length}</b> ledger accounts from <b>${esc(name)}</b>.`, `<b>${esc(name)}</b> నుండి <b>${people.length}</b> ఖాతాలు లోడ్ అయ్యాయి.`), "b");
+    return;
+  }
+  docs = docs.filter(d => d.name !== name);
+  docs.push({ name, data: j });
+  people = [];
+  indexDocs();
+  await persist();
+  render();
+  say(L(`Loaded JSON <b>${esc(name)}</b> (${tables.reduce((s,t)=>s+t.rows.length,0)} rows).`, `JSON <b>${esc(name)}</b> లోడ్ అయింది.`) + HELP2(), "b");
+}
+
+/* ============================================================================
+   6. UI RENDERING & CONVERSATIONAL QUERY ENGINE
+   ============================================================================ */
+function render(){
+  if (!people.length && trade) return renderTrade();
+  if (!people.length && tables.length) return renderJson();
+  const t = people.reduce((s,p)=>s+p.total,0), pd = people.reduce((s,p)=>s+p.paid,0);
+  $("stats").style.display = people.length ? "flex" : "none";
+  $("stats").innerHTML = `<div class="stat"><span>${L("People","వ్యక్తులు")}</span><strong>${people.length}</strong></div><div class="stat"><span>${L("Total to receive","రావాల్సిన మొత్తం")}</span><strong>${rs(t)}</strong></div><div class="stat"><span>${L("Received","వచ్చినది")}</span><strong>${rs(pd)}</strong></div><div class="stat due"><span>${L("Pending","బాకీ")}</span><strong>${rs(Math.max(t-pd,0))}</strong></div>`;
+  $("fname").textContent = people.length ? L(people.length + " people saved on this device", people.length + " మంది వ్యక్తులు ఈ ఫోన్‌లో ఉన్నారు") : L("No data yet","ఇంకా డేటా లేదు");
+  $("chips").innerHTML = "";
+  [L("Who still owes money?","ఎవరు ఇవ్వాలి?"), L("Show everyone","అందరినీ చూపించు"), L("Who paid this month?","ఈ నెల ఎవరు ఇచ్చారు?"), L("Total received","మొత్తం వచ్చినది"), L("Help","సహాయం")].concat(people.slice(0,1).map(p => L("Details of ","వివరాలు: ") + p.name))
+    .forEach(x => { const b = document.createElement("button"); b.textContent = x; b.onclick = () => ask(x); $("chips").appendChild(b); });
+}
+function refresh(){
+  people.forEach(p => { p.pays.sort((a,b) => dateVal(a.date) - dateVal(b.date)); p.paid = p.pays.reduce((s,x)=>s+x.amt,0); p.bal = Math.max(p.total - p.paid, 0); });
+  persist();
+  transition(() => render());
+}
+const snap = () => { hist.push(JSON.stringify({ people, docs, trade })); if (hist.length > 50) hist.shift(); };
+
+function say(html, who){
+  const d = document.createElement("div"); d.className = "m " + who; d.innerHTML = html;
+  $("chat").appendChild(d); $("chat").scrollTop = $("chat").scrollHeight;
+  if (who === "b" && $("spk").checked && "speechSynthesis" in window){
+    const t = html.replace(/<\/t[dh]>/g, ", ").replace(/<\/tr>|<br>/g, ". ").replace(/<[^>]+>/g, " ").replace(/&amp;/g,"and").replace(/₹([\d,]+)/g, "$1 rupees");
+    const vs = speechSynthesis.getVoices().filter(v => v.lang.toLowerCase().startsWith(lang === "te" ? "te" : "en"));
+    if (vs.length){ speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(t); u.voice = vs.find(v => v.lang.toLowerCase() === (lang === "te" ? "te-in" : "en-in")) || vs[0]; speechSynthesis.speak(u); }
+  }
+}
+
+const tag = p => p.bal === 0 && p.total > 0 ? `<span class="tag ok">${L("Fully paid","పూర్తిగా చెల్లించారు")}</span>` : `<span class="tag due">${L("Pending","బాకీ ఉంది")}</span>`;
+function personCard(p){
+  let h = `<b>${esc(p.name)}</b> ${tag(p)}<br>${L("Total to give","ఇవ్వాల్సిన మొత్తం")}: <b>${rs(p.total)}</b><br>${L("Given so far","ఇప్పటివరకు ఇచ్చింది")}: <b>${rs(p.paid)}</b> (${p.pays.length} ${L(p.pays.length === 1 ? "payment" : "payments","చెల్లింపులు")})<br>${L("Still to give","ఇంకా ఇవ్వాల్సింది")}: <b>${rs(p.bal)}</b>`;
+  h += p.pays.length ? `<table><tr><th>${L("Date","తేదీ")}</th><th class="n">${L("Amount","మొత్తం")}</th></tr>` + p.pays.map(x => `<tr><td>${esc(x.date || L("No date","తేదీ లేదు"))}</td><td class="n">${rs(x.amt)}</td></tr>`).join("") + `</table>` : `<br>${L("No payments recorded yet.","ఇంకా చెల్లింపులు నమోదు కాలేదు.")}`;
+  if (p.bal > 0){
+    const m = L(`Hello ${p.name}, a gentle reminder. Total ${rs(p.total)}, received ${rs(p.paid)}, pending ${rs(p.bal)}. Please pay when you can. Thank you.`, `నమస్కారం ${p.name} గారు, చిన్న గుర్తుచేత. మొత్తం ${rs(p.total)}, వచ్చినది ${rs(p.paid)}, బాకీ ${rs(p.bal)}. వీలైనప్పుడు ఇవ్వగలరు. ధన్యవాదాలు.`);
+    h += `<br><a href="https://wa.me/?text=${encodeURIComponent(m)}" target="_blank" rel="noopener noreferrer">${L("Send WhatsApp reminder","WhatsApp రిమైండర్ పంపండి")}</a>`;
+  }
+  return h;
+}
+const table = l => `<table><tr><th>${L("Name","పేరు")}</th><th class="n">${L("Total","మొత్తం")}</th><th class="n">${L("Paid","ఇచ్చింది")}</th><th class="n">${L("Pending","బాకీ")}</th></tr>` + l.map(p => `<tr><td>${esc(p.name)}</td><td class="n">${rs(p.total)}</td><td class="n">${rs(p.paid)}</td><td class="n">${rs(p.bal)}</td></tr>`).join("") + `</table>`;
+function payRows(title, f){
+  const r = []; people.forEach(p => p.pays.forEach(x => { if (f(x)) r.push({ n: p.name, ...x }); }));
+  if (!r.length) return L("No payments found for that.","ఆ సమయంలో చెల్లింపులు లేవు.");
+  return `${title}: <b>${rs(r.reduce((s,x)=>s+x.amt,0))}</b><table>` + r.map(x => `<tr><td>${esc(x.n)}</td><td>${esc(x.date)}</td><td class="n">${rs(x.amt)}</td></tr>`).join("") + `</table>`;
+}
+function inPeriod(ds, per){
+  const v = dateVal(ds); if (!v) return false; const d = new Date(v), n = new Date();
+  if (per === "today") return fmt(d) === fmt(n);
+  if (per === "yesterday"){ n.setDate(n.getDate()-1); return fmt(d) === fmt(n); }
+  if (per === "last month") n.setMonth(n.getMonth()-1);
+  return d.getMonth() === n.getMonth() && d.getFullYear() === n.getFullYear();
+}
+function dateIn(q){
+  const m = q.match(/(\d{1,2})[\/\-.](\d{1,2})(?:[\/\-.](\d{2,4}))?/);
+  if (m){ let y = m[3] ? +m[3] : new Date().getFullYear(); if (y < 100) y += 2000; return pad(+m[1]) + "/" + pad(+m[2]) + "/" + y; }
+  const d = new Date(); if (/yesterday/.test(q)) d.setDate(d.getDate()-1); return fmt(d);
+}
+
+function undoAction(){
+  if (!hist.length){ say(L("Nothing to undo.","వెనక్కి తీసుకోవడానికి ఏమీ లేదు."), "b"); return; }
+  const prev = JSON.parse(hist.pop());
+  people = prev.people || []; docs = prev.docs || []; trade = prev.trade || null;
+  if (docs.length) indexDocs();
+  refresh();
+  say(L("Undid the last change.","చివరి మార్పును వెనక్కి తీసుకున్నాను."), "b");
+}
+
+function ask(raw){
+  const txt = (raw ?? $("q").value).trim();
+  if (!txt) return;
+  if (!raw) $("q").value = "";
+  say(esc(txt), "u");
+  const q = norm(txt);
+
+  if (/\bhelp\b/.test(q)){ say(HELP() + (tables.length ? HELP2() : ""), "b"); return; }
+  if (/\bundo\b/.test(q)){ undoAction(); return; }
+  if (/\bdownload csv\b|\bexport csv\b/.test(q)){ exportCSV(); return; }
+
+  if (!people.length && tables.length){
+    const ans = askDocs(q);
+    if (ans){ say(ans, "b"); return; }
+  }
+
+  // Add new person: "add person Mohan total 15000" or "new person Ravi 5000"
+  const addM = txt.match(/(?:add|new|కొత్త)\s+(?:person|account|party|member|వ్యక్తి)?\s*([a-zA-Z\u0C00-\u0C7F\s]{2,30}?)(?:\s+(?:total|amount|మొత్తం)?\s*(\d[\d,]*))?$/i);
+  if (addM && !findPeople(q).length){
+    const name = cap(addM[1].trim());
+    const tot = addM[2] ? num(addM[2]) : amountIn(q);
+    snap();
+    people.push({ name, total: tot, pays: [] });
+    refresh();
+    say(L(`Added <b>${esc(name)}</b> with total <b>${rs(tot)}</b>.`, `<b>${esc(name)}</b> మొత్తం <b>${rs(tot)}</b> తో చేర్చబడ్డారు.`), "b");
+    return;
+  }
+
+  const hits = findPeople(q);
+  const amt = amountIn(q);
+  const dt = dateIn(q);
+
+  if (hits.length){
+    const p = hits[0].p;
+    // Set total: "Set Ravi total to 12000"
+    if (/\b(set|change|update|make)\b/.test(q) && /\btotal\b/.test(q) && amt > 0){
+      snap(); p.total = amt; refresh();
+      say(L(`Updated <b>${esc(p.name)}</b>'s total to <b>${rs(p.total)}</b>. Remaining: <b>${rs(p.bal)}</b>.`, `<b>${esc(p.name)}</b> మొత్తం <b>${rs(p.total)}</b> కి మార్చబడింది. బాకీ: <b>${rs(p.bal)}</b>.`), "b");
+      return;
+    }
+    // Record payment: "Ravi paid 1000 today" or "Received 500 from Suresh"
+    if (/\b(paid|received|gave|give|deposit|credit)\b/.test(q) && amt > 0 && !/\bhow much\b/.test(q)){
+      snap(); p.pays.push({ date: dt, amt }); refresh();
+      say(L(`Recorded <b>${rs(amt)}</b> from <b>${esc(p.name)}</b> on ${dt}. Remaining balance: <b>${rs(p.bal)}</b>.`, `${dt} న <b>${esc(p.name)}</b> నుండి <b>${rs(amt)}</b> నమోదు చేయబడింది. మిగిలిన బాకీ: <b>${rs(p.bal)}</b>.`), "b");
+      return;
+    }
+    // Person details / balance
+    say(personCard(p), "b");
+    return;
+  }
+
+  if (!people.length){
+    say(L("No records loaded yet. Click <b>Try sample</b>, drop a CSV/JSON file, or say <i>“Add person Ravi total 10000”</i>.", "ఇంకా రికార్డులు లేవు. <b>Try sample</b> నొక్కండి లేదా <i>“Add person Ravi total 10000”</i> అని చెప్పండి."), "b");
+    return;
+  }
+
+  // Group queries
+  if (/\b(this month|last month|today|yesterday)\b/.test(q)){
+    const per = q.match(/\b(this month|last month|today|yesterday)\b/)[1];
+    say(payRows(L(`Payments (${per})`, `చెల్లింపులు (${per})`), x => inPeriod(x.date, per)), "b");
+    return;
+  }
+  if (/\b(who|owe|remaining|pending|due|not paid)\b/.test(q) && !/\bfully\b/.test(q) && !/\bpaid\b/.test(q.replace(/not paid/g,""))){
+    const dues = people.filter(p => p.bal > 0).sort((a,b) => b.bal - a.bal);
+    if (!dues.length){ say(L("Everyone has paid in full! 🎉","అందరూ పూర్తిగా చెల్లించారు! 🎉"), "b"); return; }
+    const totDue = dues.reduce((s,p)=>s+p.bal,0);
+    say(L(`<b>${dues.length}</b> people still owe <b>${rs(totDue)}</b>:`, `<b>${dues.length}</b> మంది ఇంకా <b>${rs(totDue)}</b> ఇవ్వాలి:`) + table(dues), "b");
+    return;
+  }
+  if (/\bfully\b/.test(q)){
+    const ok = people.filter(p => p.bal === 0 && p.total > 0);
+    say(ok.length ? L(`<b>${ok.length}</b> people have paid in full:`, `<b>${ok.length}</b> మంది పూర్తిగా చెల్లించారు:`) + table(ok) : L("No one has paid in full yet.","ఇంకా ఎవరూ పూర్తిగా చెల్లించలేదు."), "b");
+    return;
+  }
+  if (/\b(total|received|collected)\b/.test(q) && !/\beveryone\b/.test(q)){
+    const t = people.reduce((s,p)=>s+p.total,0), pd = people.reduce((s,p)=>s+p.paid,0);
+    say(L(`Total expected: <b>${rs(t)}</b><br>Total received: <b>${rs(pd)}</b><br>Pending balance: <b>${rs(Math.max(t-pd,0))}</b>`, `రావాల్సిన మొత్తం: <b>${rs(t)}</b><br>వచ్చిన మొత్తం: <b>${rs(pd)}</b><br>మిగిలిన బాకీ: <b>${rs(Math.max(t-pd,0))}</b>`), "b");
+    return;
+  }
+  if (/\b(everyone|all|show|list)\b/.test(q)){
+    say(table(people), "b");
+    return;
+  }
+
+  say(L("I didn’t quite catch that. Try asking about a person by name, or tap <b>Help</b>.", "అర్థం కాలేదు. పేరుతో అడగండి లేదా <b>సహాయం</b> నొక్కండి."), "b");
+}
+
+/* ============================================================================
+   7. FILE SYSTEM ACCESS API & EXPORTS
+   ============================================================================ */
+const csvQ = v => '"' + String(v === undefined ? "" : v).replace(/"/g, '""') + '"';
+async function saveFile(content, suggestedName, mime){
+  if (window.showSaveFilePicker){
+    try {
+      const handle = await window.showSaveFilePicker({ suggestedName });
+      const writable = await handle.createWritable();
+      await writable.write(content);
+      await writable.close();
+      return;
+    } catch(e){ if (e.name === "AbortError") return; }
+  }
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([content], { type: mime }));
+  a.download = suggestedName;
+  a.click();
+}
+
+function exportCSV(){
+  if (!people.length){ say(L("No ledger rows to export.","ఎగుమతి చేయడానికి డేటా లేదు."), "b"); return; }
+  const lines = ["Name,Total,Date,Paid"];
+  people.forEach(p => {
+    if (!p.pays.length) lines.push([csvQ(p.name), p.total, "", 0].join(","));
+    else p.pays.forEach(x => lines.push([csvQ(p.name), p.total, csvQ(x.date), x.amt].join(",")));
+  });
+  saveFile(lines.join("\n"), `ledger-${fmt(new Date()).replace(/\//g,"-")}.csv`, "text/csv");
+  say(L("Exported plain CSV file.","CSV ఫైల్ డౌన్‌లోడ్ అయింది."), "b");
+}
+
+async function exportEncrypted(){
+  if (!sessionPass) return;
+  const encData = await CryptoVault.encryptObj({ people, docs, trade }, sessionPass);
+  await saveFile(JSON.stringify(encData, null, 2), `backup-${fmt(new Date()).replace(/\//g,"-")}.ledger`, "application/json");
+  say(L("Saved AES-256 encrypted <b>.ledger</b> backup.","ఎన్‌క్రిప్ట్ చేసిన <b>.ledger</b> బ్యాకప్ సేవ్ అయింది."), "b");
+}
+
+async function importEncrypted(pkg){
+  const pw = prompt(L("Enter the password used to encrypt this .ledger backup:", "ఈ .ledger బ్యాకప్ పాస్‌వర్డ్ నమోదు చేయండి:"));
+  if (!pw) return;
+  try {
+    const dec = await CryptoVault.decryptObj(pkg, pw);
+    snap();
+    people = dec.people || []; docs = dec.docs || []; trade = dec.trade || null;
+    if (docs.length) indexDocs();
+    refresh();
+    say(L("Encrypted backup restored successfully!","ఎన్‌క్రిప్ట్ బ్యాకప్ విజయవంతంగా పునరుద్ధరించబడింది!"), "b");
+  } catch(e){
+    say(L("Wrong password or corrupted backup file.","తప్పు పాస్‌వర్డ్ లేదా పాడైన బ్యాకప్ ఫైల్."), "b");
+  }
+}
+
+/* ============================================================================
+   8. VAULT LOCK SCREEN & RECOVERY FLOW
+   ============================================================================ */
+let lockMode = "unlock", tempCode = "";
+async function initVault(){
+  const meta = await DB.get("meta");
+  if (!meta){
+    lockMode = "setup";
+    $("locktitle").textContent = L("Create Vault Password","పాస్‌వర్డ్ సెట్ చేయండి");
+    $("lockmsg").textContent = L("Protect your records locally with AES-256 encryption.","మీ డేటాను AES-256 ఎన్‌క్రిప్షన్‌తో సురక్షితంగా ఉంచండి.");
+    $("pin2").hidden = false;
+    $("go").textContent = L("Create Vault","ప్రారంభించండి");
+    $("lock").hidden = false;
+  } else {
+    lockNow();
+  }
+}
+
+function lockNow(){
+  sessionPass = null;
+  clearTimeout(idleTimer);
+  lockMode = "unlock";
+  $("locktitle").textContent = L("Ledger Locked","లెడ్జర్ లాక్ చేయబడింది");
+  $("lockmsg").textContent = L("Enter your password to decrypt your records.","మీ రికార్డులను తెరవడానికి పాస్‌వర్డ్ నమోదు చేయండి.");
+  $("lockmsg").className = "";
+  $("pin").value = ""; $("pin2").value = ""; $("rc").value = "";
+  $("pw").hidden = false; $("pin2").hidden = true; $("rc").hidden = true; $("codebox").hidden = true;
+  $("go").textContent = L("Unlock","అన్‌లాక్");
+  $("alt").hidden = false; $("alt").textContent = L("Forgot password? Use recovery code","పాస్‌వర్డ్ మర్చిపోయారా? రికవరీ కోడ్ వాడండి");
+  $("wipe").hidden = false; $("wipe").textContent = L("Reset & wipe local data","డేటా తొలగించి రీసెట్ చేయండి");
+  transition(() => { $("lock").hidden = false; });
+  $("pin").focus();
+}
+
+$("go").onclick = async () => {
+  const p1 = $("pin").value, p2 = $("pin2").value, rc = $("rc").value.trim().toUpperCase();
+  $("lockmsg").className = "";
+
+  if (lockMode === "setup"){
+    if (p1.length < 4){ $("lockmsg").textContent = L("Use at least 4 characters.","కనీసం 4 అక్షరాలు ఇవ్వండి."); $("lockmsg").className = "err"; return; }
+    if (p1 !== p2){ $("lockmsg").textContent = L("Passwords do not match.","పాస్‌వర్డ్‌లు సరిపోలలేదు."); $("lockmsg").className = "err"; return; }
+    tempCode = CryptoVault.genCode();
+    const recVault = await CryptoVault.encryptObj({ pw: p1 }, tempCode);
+    await DB.set("meta", { created: Date.now(), recVault });
+    sessionPass = p1;
+    await persist();
+    lockMode = "showcode";
+    $("locktitle").textContent = L("Save Your Recovery Code","రికవరీ కోడ్ భద్రపరుచుకోండి");
+    $("lockmsg").textContent = L("Write this down. It is the ONLY way to recover your data if you forget your password.","దీనిని రాసుకోండి. పాస్‌వర్డ్ మర్చిపోతే డేటా పొందడానికి ఇదే ఏకైక మార్గం.");
+    $("pw").hidden = true; $("pin2").hidden = true;
+    $("codebox").textContent = tempCode; $("codebox").hidden = false;
+    $("go").textContent = L("I saved it, open Ledger","నేను రాసుకున్నాను, తెరవండి");
+    return;
+  }
+
+  if (lockMode === "showcode"){
+    transition(() => { $("lock").hidden = true; });
+    resetIdle();
+    render();
+    return;
+  }
+
+  if (lockMode === "unlock"){
+    try {
+      const encData = await DB.get("data");
+      if (encData){
+        const dec = await CryptoVault.decryptObj(encData, p1);
+        people = dec.people || []; docs = dec.docs || []; trade = dec.trade || null;
+        if (docs.length) indexDocs();
+      }
+      sessionPass = p1;
+      resetIdle();
+      transition(() => { $("lock").hidden = true; });
+      render();
+    } catch(e){
+      $("lockmsg").textContent = L("Incorrect password.","తప్పు పాస్‌వర్డ్.");
+      $("lockmsg").className = "err";
+    }
+    return;
+  }
+
+  if (lockMode === "recover"){
+    try {
+      const meta = await DB.get("meta");
+      const { pw } = await CryptoVault.decryptObj(meta.recVault, rc);
+      const encData = await DB.get("data");
+      if (encData){
+        const dec = await CryptoVault.decryptObj(encData, pw);
+        people = dec.people || []; docs = dec.docs || []; trade = dec.trade || null;
+        if (docs.length) indexDocs();
+      }
+      sessionPass = pw;
+      resetIdle();
+      transition(() => { $("lock").hidden = true; });
+      render();
+      say(L(`Unlocked via recovery code. Your password is: <b>${esc(pw)}</b>`, `రికవరీ కోడ్ ద్వారా తెరవబడింది. మీ పాస్‌వర్డ్: <b>${esc(pw)}</b>`), "b");
+    } catch(e){
+      $("lockmsg").textContent = L("Invalid recovery code.","చెల్లని రికవరీ కోడ్.");
+      $("lockmsg").className = "err";
+    }
+  }
+};
+
+$("alt").onclick = () => {
+  lockMode = "recover";
+  $("locktitle").textContent = L("Recover Vault","ఖాతా పునరుద్ధరణ");
+  $("lockmsg").textContent = L("Enter your 16-character recovery code.","మీ 16-అక్షరాల రికవరీ కోడ్ నమోదు చేయండి.");
+  $("pw").hidden = true; $("rc").hidden = false; $("alt").hidden = true;
+  $("go").textContent = L("Recover","పునరుద్ధరించు");
+};
+
+$("wipe").onclick = async () => {
+  if (!confirm(L("Delete all encrypted data on this device? This cannot be undone.","ఈ పరికరంలోని మొత్తం డేటాను తొలగించాలా?"))) return;
+  await DB.clear();
+  location.reload();
+};
+
+$("eye").onclick = () => {
+  const isPw = $("pin").type === "password";
+  $("pin").type = isPw ? "text" : "password";
+  $("pin2").type = isPw ? "text" : "password";
+};
+
+/* ============================================================================
+   9. WEB SPEECH API (VOICE INPUT) & EVENT WIRING
+   ============================================================================ */
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+if (SR){
+  const rec = new SR();
+  rec.interimResults = false;
+  $("mic").onclick = () => {
+    rec.lang = $("vl").value;
+    $("mic").classList.add("on");
+    rec.start();
+  };
+  rec.onresult = e => {
+    $("mic").classList.remove("on");
+    const transcript = e.results[0][0].transcript;
+    ask(transcript);
+  };
+  rec.onerror = rec.onend = () => $("mic").classList.remove("on");
+} else {
+  $("mic").style.display = "none";
+}
+
+function handleFile(f){
+  if (!f) return;
+  const r = new FileReader();
+  r.onload = () => {
+    const txt = String(r.result);
+    if (/\.json$|\.ledger$/i.test(f.name) || txt.trim().startsWith("{") || txt.trim().startsWith("[")) loadJSON(txt, f.name);
+    else loadCSV(txt, f.name);
+  };
+  r.readAsText(f);
+}
+
+$("pick").onclick = () => $("file").click();
+$("file").onchange = e => handleFile(e.target.files[0]);
+$("drop").ondragover = e => { e.preventDefault(); $("drop").classList.add("drag"); };
+$("drop").ondragleave = () => $("drop").classList.remove("drag");
+$("drop").ondrop = e => { e.preventDefault(); $("drop").classList.remove("drag"); handleFile(e.dataTransfer.files[0]); };
+
+$("sample").onclick = () => loadCSV(SAMPLE, "sample.csv");
+$("send").onclick = () => ask();
+$("q").onkeydown = e => { if (e.key === "Enter") ask(); };
+$("pin").onkeydown = e => { if (e.key === "Enter") $("go").click(); };
+$("undo").onclick = undoAction;
+$("enc").onclick = exportEncrypted;
+$("exp").onclick = exportCSV;
+$("lk").onclick = lockNow;
+
+$("chg").onclick = async () => {
+  const np = prompt(L("Enter new password (min 4 chars):", "కొత్త పాస్‌వర్డ్ నమోదు చేయండి:"));
+  if (!np || np.length < 4) return;
+  const code = CryptoVault.genCode();
+  const recVault = await CryptoVault.encryptObj({ pw: np }, code);
+  await DB.set("meta", { created: Date.now(), recVault });
+  sessionPass = np;
+  await persist();
+  say(L(`Password changed! Your new recovery code is: <b>${code}</b>`, `పాస్‌వర్డ్ మార్చబడింది! కొత్త రికవరీ కోడ్: <b>${code}</b>`), "b");
+};
+
+$("nrc").onclick = async () => {
+  if (!sessionPass) return;
+  const code = CryptoVault.genCode();
+  const recVault = await CryptoVault.encryptObj({ pw: sessionPass }, code);
+  await DB.set("meta", { created: Date.now(), recVault });
+  say(L(`New recovery code generated: <b>${code}</b> (save it safely)`, `కొత్త రికవరీ కోడ్: <b>${code}</b>`), "b");
+};
+
+function applyLang(){
+  $("langb").textContent = lang === "en" ? "తెలుగు" : "English";
+  $("sub").textContent = L("Ask or update your records by typing or speaking.", "టైప్ చేసి లేదా మాట్లాడి మీ రికార్డులను అడగండి లేదా మార్చండి.");
+  $("ldesc").textContent = L("Drop a CSV, JSON, or .ledger backup file here, or start adding people", "CSV, JSON లేదా .ledger ఫైల్‌ను ఇక్కడ వేయండి");
+  $("pick").textContent = L("Choose file", "ఫైల్ ఎంచుకోండి");
+  $("sample").textContent = L("Try sample", "నమూనా చూడండి");
+  $("q").placeholder = L("Ask, or say: Ravi paid 1000 today", "అడగండి: రవి ఈరోజు 1000 ఇచ్చాడు");
+  $("send").textContent = L("Send", "పంపు");
+  $("spkt").textContent = L("Read answers aloud", "సమాధానాలు చదివి వినిపించు");
+  $("undo").textContent = L("Undo", "వెనక్కి");
+  $("enc").textContent = L("Encrypted backup", "ఎన్‌క్రిప్ట్ బ్యాకప్");
+  $("exp").textContent = L("Plain CSV", "సాధారణ CSV");
+  $("lk").textContent = L("Lock now", "లాక్ చేయి");
+  $("chg").textContent = L("Change password", "పాస్‌వర్డ్ మార్చు");
+  $("nrc").textContent = L("New recovery code", "కొత్త రికవరీ కోడ్");
+  $("vl").value = lang === "te" ? "te-IN" : "en-IN";
+  render();
+}
+
+$("langb").onclick = () => {
+  lang = lang === "en" ? "te" : "en";
+  try { localStorage.setItem("ledger_lang", lang); } catch(e){}
+  transition(() => applyLang());
+};
+
+applyLang();
+initVault();
+say(L("Welcome to <b>Ledger</b>. Load a file, tap <b>Try sample</b>, or type a command.", "<b>Ledger</b> కి స్వాగతం. ఫైల్ లోడ్ చేయండి లేదా <b>నమూనా చూడండి</b> నొక్కండి."), "b");
+</script>
+</body>
+</html>
