@@ -6,9 +6,9 @@
 <meta name="theme-color" content="#1f6f5c">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; worker-src 'self' blob:; connect-src 'self'; form-action 'none'; base-uri 'none'; object-src 'none'">
 <meta name="referrer" content="no-referrer">
-<meta name="application-name" content="Ledger">
-<meta name="apple-mobile-web-app-title" content="Ledger">
-<title>Ledger</title>
+<meta name="application-name" content="Smart Ledger">
+<meta name="apple-mobile-web-app-title" content="Smart Ledger">
+<title>Smart Ledger</title>
 <style>
 :root{
   --bg:#eef2ef;--card:#fff;--ink:#14262b;--mute:#5d6f72;--line:#cfdad6;
@@ -34,12 +34,20 @@ h1{font:700 28px/1.15 Georgia,"Times New Roman",serif;margin:0 0 2px}
 button{font:inherit;cursor:pointer;border-radius:8px;border:1px solid var(--acc);background:var(--acc);color:#fff;padding:8px 14px;font-weight:500;transition:opacity .15s,transform .1s}
 button:active{transform:scale(.98)}
 button.ghost{background:transparent;color:var(--acc)}
+button.danger{background:transparent;border-color:var(--due);color:var(--due);padding:4px 10px;font-size:13px}
+button.mini{padding:4px 10px;font-size:13px}
 button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #6bb7a2;outline-offset:2px}
 #stats{display:none;gap:10px;margin:12px 0;flex-wrap:wrap;view-transition-name:stats-bar}
 .stat{flex:1 1 145px;background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:10px 14px;box-shadow:var(--shadow)}
 .stat span{color:var(--mute);font-size:13px;display:block}
 .stat strong{font:700 21px Georgia,serif}
 .stat.due strong{color:var(--due)}
+.progress{height:6px;background:var(--line);border-radius:99px;overflow:hidden;margin-top:6px}
+.progress > i{display:block;height:100%;background:var(--acc);transition:width .25s ease}
+.filterbar{display:none;gap:8px;flex-wrap:wrap;margin-top:10px;align-items:center}
+.filterbar input{flex:1 1 180px;font:inherit;padding:7px 11px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);font-size:14px}
+.filterbar button{font-size:13px;padding:6px 11px;background:var(--card);color:var(--ink);border-color:var(--line)}
+.filterbar button.active{background:var(--accbg);color:var(--acc);border-color:var(--acc);font-weight:600}
 #chat{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);min-height:250px;max-height:52vh;overflow:auto;padding:14px;margin-top:12px;box-shadow:var(--shadow);scroll-behavior:smooth}
 .m{margin:0 0 12px;max-width:94%;padding:10px 14px;border-radius:10px;overflow-x:auto;animation:fadeIn .18s ease-out}
 @keyframes fadeIn{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
@@ -52,6 +60,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
 .tag{display:inline-block;padding:1px 9px;border-radius:99px;font-size:12.5px;font-weight:600}
 .tag.ok{background:var(--accbg);color:var(--acc)}
 .tag.due{background:var(--duebg);color:var(--due)}
+.card-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;align-items:center}
 .chips,.tools{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0 0;align-items:center}
 .chips button{background:var(--card);color:var(--ink);border-color:var(--line);font-size:13.5px;padding:5px 11px}
 .ask{display:flex;gap:8px;margin-top:10px}
@@ -82,7 +91,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
 
 <div id="lock" hidden>
   <div class="lbox">
-    <h1 id="locktitle">Ledger</h1>
+    <h1 id="locktitle">Smart Ledger</h1>
     <p id="lockmsg"></p>
     <input id="rc" autocomplete="off" placeholder="Recovery code (XXXX-XXXX-XXXX-XXXX)" hidden>
     <div class="pw" id="pw">
@@ -102,7 +111,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
 <div class="wrap">
   <div class="top">
     <div>
-      <h1>Ledger <span class="badge">AES-256 · IndexedDB</span></h1>
+      <h1>Smart Ledger <span class="badge">AES-256 · IndexedDB</span></h1>
       <p class="sub" id="sub">Ask or update your records by typing or speaking.</p>
     </div>
     <div class="hb">
@@ -123,6 +132,14 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
   </div>
 
   <div id="stats"></div>
+
+  <div class="filterbar" id="filterbar">
+    <input id="searchPeople" type="search" placeholder="Filter by name..." autocomplete="off">
+    <button id="fAll" class="active">All</button>
+    <button id="fDue">Pending</button>
+    <button id="fPaid">Paid</button>
+  </div>
+
   <div id="chat" aria-live="polite"></div>
   <div class="chips" id="chips"></div>
 
@@ -145,17 +162,17 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
       <option value="te-IN">తెలుగు voice</option>
     </select>
   </div>
-  <p class="hint" id="hint">Your data stays on this device in IndexedDB, encrypted via Web Crypto AES-256-GCM, and auto-locks after 2 minutes of inactivity.</p>
+  <p class="hint" id="hint">Smart Ledger stores your data locally in IndexedDB, encrypted via Web Crypto AES-256-GCM, and auto-locks after 2 minutes of inactivity.</p>
 </div>
 
 <script>
 const $ = id => document.getElementById(id);
 let lang = "en";
-try { lang = localStorage.getItem("ledger_lang") || "en"; } catch(e){}
+try { lang = localStorage.getItem("smart_ledger_lang") || localStorage.getItem("ledger_lang") || "en"; } catch(e){}
 const L = (e, t) => lang === "te" ? t : e;
 const transition = fn => document.startViewTransition ? document.startViewTransition(fn) : fn();
 
-let people = [], hist = [], docs = [], tables = [], trade = null;
+let people = [], hist = [], docs = [], tables = [], trade = null, statusFilter = "all";
 const rs = n => "₹" + Math.round(n).toLocaleString("en-IN");
 const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const num = v => { const x = parseFloat(String(v||"").replace(/[^0-9.\-]/g,"")); return isNaN(x) ? 0 : x; };
@@ -172,7 +189,7 @@ const HELP = () => L(`<b>You can say:</b><br>• “How much does Ravi owe?”<b
    1. ADVANCED STORAGE: INDEXEDDB ENGINE
    ============================================================================ */
 const DB = {
-  name: "LedgerVaultDB", store: "vault",
+  name: "SmartLedgerVaultDB", store: "vault",
   open(){
     return new Promise((res, rej) => {
       const req = indexedDB.open(this.name, 1);
@@ -243,7 +260,7 @@ const CryptoVault = {
     const iv = crypto.getRandomValues(new Uint8Array(12));
     const key = await this.deriveKey(secret, salt);
     const cipher = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, this.enc.encode(JSON.stringify(obj)));
-    return { v: 2, s: this.b64(salt), iv: this.b64(iv), ct: this.b64(cipher) };
+    return { app: "Smart Ledger", v: 2, s: this.b64(salt), iv: this.b64(iv), ct: this.b64(cipher) };
   },
   async decryptObj(pkg, secret){
     const key = await this.deriveKey(secret, this.unb64(pkg.s));
@@ -416,7 +433,7 @@ const isTrade = j => j && typeof j === "object" && !Array.isArray(j) && Array.is
 function buildTrade(j){
   const list = j.transactions || j.trades || j.orders || j.invoices || [];
   return {
-    title: j.company || j.business || j.title || "Trade Ledger",
+    title: j.company || j.business || j.title || "Smart Trade Ledger",
     items: list.map(x => ({
       party: x.party || x.customer || x.vendor || x.name || "Unknown",
       type: (x.type || "sale").toLowerCase(),
@@ -430,6 +447,7 @@ function renderTrade(){
   const sales = trade.items.filter(x => /sale|sell|out|invoice/.test(x.type)).reduce((s,x)=>s+x.amount,0);
   const purch = trade.items.filter(x => /purch|buy|in|expense/.test(x.type)).reduce((s,x)=>s+x.amount,0);
   $("stats").style.display = "flex";
+  $("filterbar").style.display = "none";
   $("stats").innerHTML = `<div class="stat"><span>${L("Entries","నమోదులు")}</span><strong>${trade.items.length}</strong></div><div class="stat"><span>${L("Sales","అమ్మకాలు")}</span><strong>${rs(sales)}</strong></div><div class="stat"><span>${L("Purchases","కొనుగోళ్లు")}</span><strong>${rs(purch)}</strong></div><div class="stat"><span>${L("Net","నికర మొత్తం")}</span><strong>${rs(sales - purch)}</strong></div>`;
   $("fname").textContent = trade.title + " (" + trade.items.length + ")";
   $("chips").innerHTML = "";
@@ -498,6 +516,7 @@ function indexDocs(){ const acc = []; trade = null; docs.forEach(d => { walk(d.d
 function renderJson(){
   const totalRows = tables.reduce((s,t)=>s+t.rows.length,0);
   $("stats").style.display = "flex";
+  $("filterbar").style.display = "none";
   $("stats").innerHTML = `<div class="stat"><span>${L("Tables","టేబుళ్లు")}</span><strong>${tables.length}</strong></div><div class="stat"><span>${L("Total rows","మొత్తం వరుసలు")}</span><strong>${totalRows}</strong></div>`;
   $("fname").textContent = docs.map(d => d.name).join(", ");
   $("chips").innerHTML = "";
@@ -564,7 +583,7 @@ async function loadCSV(text, name){
   if (!built){ say(L("Could not find valid columns in that CSV.","ఆ CSV లో సరైన కాలమ్‌లు కనిపించలేదు."), "b"); return; }
   snap(); people = built; docs = []; tables = []; trade = null;
   refresh();
-  say(L(`Loaded <b>${people.length}</b> people from <b>${esc(name)}</b>.`, `<b>${esc(name)}</b> నుండి <b>${people.length}</b> మంది వివరాలు లోడ్ అయ్యాయి.`), "b");
+  say(L(`Loaded <b>${people.length}</b> people from <b>${esc(name)}</b> into Smart Ledger.`, `Smart Ledger లో <b>${esc(name)}</b> నుండి <b>${people.length}</b> మంది వివరాలు లోడ్ అయ్యాయి.`), "b");
 }
 
 async function loadJSON(text, name){
@@ -598,15 +617,33 @@ async function loadJSON(text, name){
 }
 
 /* ============================================================================
-   6. UI RENDERING & CONVERSATIONAL QUERY ENGINE
+   6. UI RENDERING, QUICK ACTIONS & CONVERSATIONAL QUERY ENGINE
    ============================================================================ */
+function getFilteredPeople(){
+  const term = $("searchPeople").value.trim().toLowerCase();
+  return people.filter(p => {
+    const matchName = !term || p.name.toLowerCase().includes(term);
+    if (!matchName) return false;
+    if (statusFilter === "due") return p.bal > 0;
+    if (statusFilter === "paid") return p.bal === 0 && p.total > 0;
+    return true;
+  });
+}
+
 function render(){
   if (!people.length && trade) return renderTrade();
   if (!people.length && tables.length) return renderJson();
   const t = people.reduce((s,p)=>s+p.total,0), pd = people.reduce((s,p)=>s+p.paid,0);
+  const pct = t > 0 ? Math.min(100, Math.round((pd / t) * 100)) : 0;
   $("stats").style.display = people.length ? "flex" : "none";
-  $("stats").innerHTML = `<div class="stat"><span>${L("People","వ్యక్తులు")}</span><strong>${people.length}</strong></div><div class="stat"><span>${L("Total to receive","రావాల్సిన మొత్తం")}</span><strong>${rs(t)}</strong></div><div class="stat"><span>${L("Received","వచ్చినది")}</span><strong>${rs(pd)}</strong></div><div class="stat due"><span>${L("Pending","బాకీ")}</span><strong>${rs(Math.max(t-pd,0))}</strong></div>`;
-  $("fname").textContent = people.length ? L(people.length + " people saved on this device", people.length + " మంది వ్యక్తులు ఈ ఫోన్‌లో ఉన్నారు") : L("No data yet","ఇంకా డేటా లేదు");
+  $("filterbar").style.display = people.length ? "flex" : "none";
+  $("stats").innerHTML = `
+    <div class="stat"><span>${L("People","వ్యక్తులు")}</span><strong>${people.length}</strong></div>
+    <div class="stat"><span>${L("Total to receive","రావాల్సిన మొత్తం")}</span><strong>${rs(t)}</strong></div>
+    <div class="stat"><span>${L("Received","వచ్చినది")} (${pct}%)</span><strong>${rs(pd)}</strong><div class="progress"><i style="width:${pct}%"></i></div></div>
+    <div class="stat due"><span>${L("Pending","బాకీ")}</span><strong>${rs(Math.max(t-pd,0))}</strong></div>
+  `;
+  $("fname").textContent = people.length ? L(people.length + " people in Smart Ledger", "Smart Ledger లో " + people.length + " మంది వ్యక్తులు ఉన్నారు") : L("No data yet","ఇంకా డేటా లేదు");
   $("chips").innerHTML = "";
   [L("Who still owes money?","ఎవరు ఇవ్వాలి?"), L("Show everyone","అందరినీ చూపించు"), L("Who paid this month?","ఈ నెల ఎవరు ఇచ్చారు?"), L("Total received","మొత్తం వచ్చినది"), L("Help","సహాయం")].concat(people.slice(0,1).map(p => L("Details of ","వివరాలు: ") + p.name))
     .forEach(x => { const b = document.createElement("button"); b.textContent = x; b.onclick = () => ask(x); $("chips").appendChild(b); });
@@ -628,14 +665,36 @@ function say(html, who){
   }
 }
 
+window.editPersonTotal = idx => {
+  const p = people[idx]; if (!p) return;
+  const val = prompt(L(`New total for ${p.name}:`, `${p.name} కొత్త మొత్తం:`), String(p.total));
+  if (val === null) return;
+  const n = num(val);
+  snap(); p.total = n; refresh();
+  say(L(`Updated <b>${esc(p.name)}</b> total to <b>${rs(p.total)}</b>.`, `<b>${esc(p.name)}</b> మొత్తం <b>${rs(p.total)}</b> కి మారింది.`), "b");
+};
+
+window.deletePerson = idx => {
+  const p = people[idx]; if (!p) return;
+  snap(); people.splice(idx, 1); refresh();
+  say(L(`Removed <b>${esc(p.name)}</b> (use <b>Undo</b> to restore).`, `<b>${esc(p.name)}</b> తొలగించబడ్డారు (<b>వెనక్కి</b> నొక్కండి).`), "b");
+};
+
 const tag = p => p.bal === 0 && p.total > 0 ? `<span class="tag ok">${L("Fully paid","పూర్తిగా చెల్లించారు")}</span>` : `<span class="tag due">${L("Pending","బాకీ ఉంది")}</span>`;
 function personCard(p){
+  const idx = people.indexOf(p);
   let h = `<b>${esc(p.name)}</b> ${tag(p)}<br>${L("Total to give","ఇవ్వాల్సిన మొత్తం")}: <b>${rs(p.total)}</b><br>${L("Given so far","ఇప్పటివరకు ఇచ్చింది")}: <b>${rs(p.paid)}</b> (${p.pays.length} ${L(p.pays.length === 1 ? "payment" : "payments","చెల్లింపులు")})<br>${L("Still to give","ఇంకా ఇవ్వాల్సింది")}: <b>${rs(p.bal)}</b>`;
   h += p.pays.length ? `<table><tr><th>${L("Date","తేదీ")}</th><th class="n">${L("Amount","మొత్తం")}</th></tr>` + p.pays.map(x => `<tr><td>${esc(x.date || L("No date","తేదీ లేదు"))}</td><td class="n">${rs(x.amt)}</td></tr>`).join("") + `</table>` : `<br>${L("No payments recorded yet.","ఇంకా చెల్లింపులు నమోదు కాలేదు.")}`;
+  const actions = [];
   if (p.bal > 0){
-    const m = L(`Hello ${p.name}, a gentle reminder. Total ${rs(p.total)}, received ${rs(p.paid)}, pending ${rs(p.bal)}. Please pay when you can. Thank you.`, `నమస్కారం ${p.name} గారు, చిన్న గుర్తుచేత. మొత్తం ${rs(p.total)}, వచ్చినది ${rs(p.paid)}, బాకీ ${rs(p.bal)}. వీలైనప్పుడు ఇవ్వగలరు. ధన్యవాదాలు.`);
-    h += `<br><a href="https://wa.me/?text=${encodeURIComponent(m)}" target="_blank" rel="noopener noreferrer">${L("Send WhatsApp reminder","WhatsApp రిమైండర్ పంపండి")}</a>`;
+    const m = L(`Hello ${p.name}, a gentle reminder from Smart Ledger. Total ${rs(p.total)}, received ${rs(p.paid)}, pending ${rs(p.bal)}. Please pay when you can. Thank you.`, `నమస్కారం ${p.name} గారు, Smart Ledger నుండి గుర్తుచేత. మొత్తం ${rs(p.total)}, వచ్చినది ${rs(p.paid)}, బాకీ ${rs(p.bal)}. వీలైనప్పుడు ఇవ్వగలరు. ధన్యవాదాలు.`);
+    actions.push(`<a href="https://wa.me/?text=${encodeURIComponent(m)}" target="_blank" rel="noopener noreferrer">${L("WhatsApp reminder","WhatsApp రిమైండర్")}</a>`);
   }
+  if (idx >= 0){
+    actions.push(`<button type="button" class="ghost mini" onclick="editPersonTotal(${idx})">${L("Edit total","మొత్తం మార్చు")}</button>`);
+    actions.push(`<button type="button" class="danger" onclick="deletePerson(${idx})">${L("Remove","తొలగించు")}</button>`);
+  }
+  if (actions.length) h += `<div class="card-actions">${actions.join("")}</div>`;
   return h;
 }
 const table = l => `<table><tr><th>${L("Name","పేరు")}</th><th class="n">${L("Total","మొత్తం")}</th><th class="n">${L("Paid","ఇచ్చింది")}</th><th class="n">${L("Pending","బాకీ")}</th></tr>` + l.map(p => `<tr><td>${esc(p.name)}</td><td class="n">${rs(p.total)}</td><td class="n">${rs(p.paid)}</td><td class="n">${rs(p.bal)}</td></tr>`).join("") + `</table>`;
@@ -682,7 +741,6 @@ function ask(raw){
     if (ans){ say(ans, "b"); return; }
   }
 
-  // Add new person: "add person Mohan total 15000" or "new person Ravi 5000"
   const addM = txt.match(/(?:add|new|కొత్త)\s+(?:person|account|party|member|వ్యక్తి)?\s*([a-zA-Z\u0C00-\u0C7F\s]{2,30}?)(?:\s+(?:total|amount|మొత్తం)?\s*(\d[\d,]*))?$/i);
   if (addM && !findPeople(q).length){
     const name = cap(addM[1].trim());
@@ -700,19 +758,16 @@ function ask(raw){
 
   if (hits.length){
     const p = hits[0].p;
-    // Set total: "Set Ravi total to 12000"
     if (/\b(set|change|update|make)\b/.test(q) && /\btotal\b/.test(q) && amt > 0){
       snap(); p.total = amt; refresh();
       say(L(`Updated <b>${esc(p.name)}</b>'s total to <b>${rs(p.total)}</b>. Remaining: <b>${rs(p.bal)}</b>.`, `<b>${esc(p.name)}</b> మొత్తం <b>${rs(p.total)}</b> కి మార్చబడింది. బాకీ: <b>${rs(p.bal)}</b>.`), "b");
       return;
     }
-    // Record payment: "Ravi paid 1000 today" or "Received 500 from Suresh"
     if (/\b(paid|received|gave|give|deposit|credit)\b/.test(q) && amt > 0 && !/\bhow much\b/.test(q)){
       snap(); p.pays.push({ date: dt, amt }); refresh();
       say(L(`Recorded <b>${rs(amt)}</b> from <b>${esc(p.name)}</b> on ${dt}. Remaining balance: <b>${rs(p.bal)}</b>.`, `${dt} న <b>${esc(p.name)}</b> నుండి <b>${rs(amt)}</b> నమోదు చేయబడింది. మిగిలిన బాకీ: <b>${rs(p.bal)}</b>.`), "b");
       return;
     }
-    // Person details / balance
     say(personCard(p), "b");
     return;
   }
@@ -722,7 +777,6 @@ function ask(raw){
     return;
   }
 
-  // Group queries
   if (/\b(this month|last month|today|yesterday)\b/.test(q)){
     const per = q.match(/\b(this month|last month|today|yesterday)\b/)[1];
     say(payRows(L(`Payments (${per})`, `చెల్లింపులు (${per})`), x => inPeriod(x.date, per)), "b");
@@ -746,7 +800,8 @@ function ask(raw){
     return;
   }
   if (/\b(everyone|all|show|list)\b/.test(q)){
-    say(table(people), "b");
+    const list = getFilteredPeople();
+    say(list.length ? table(list) : L("No matching records for current filter.","ప్రస్తుత ఫిల్టర్‌కు సరిపోయే రికార్డులు లేవు."), "b");
     return;
   }
 
@@ -780,14 +835,14 @@ function exportCSV(){
     if (!p.pays.length) lines.push([csvQ(p.name), p.total, "", 0].join(","));
     else p.pays.forEach(x => lines.push([csvQ(p.name), p.total, csvQ(x.date), x.amt].join(",")));
   });
-  saveFile(lines.join("\n"), `ledger-${fmt(new Date()).replace(/\//g,"-")}.csv`, "text/csv");
+  saveFile(lines.join("\n"), `smart-ledger-${fmt(new Date()).replace(/\//g,"-")}.csv`, "text/csv");
   say(L("Exported plain CSV file.","CSV ఫైల్ డౌన్‌లోడ్ అయింది."), "b");
 }
 
 async function exportEncrypted(){
   if (!sessionPass) return;
   const encData = await CryptoVault.encryptObj({ people, docs, trade }, sessionPass);
-  await saveFile(JSON.stringify(encData, null, 2), `backup-${fmt(new Date()).replace(/\//g,"-")}.ledger`, "application/json");
+  await saveFile(JSON.stringify(encData, null, 2), `smart-ledger-backup-${fmt(new Date()).replace(/\//g,"-")}.ledger`, "application/json");
   say(L("Saved AES-256 encrypted <b>.ledger</b> backup.","ఎన్‌క్రిప్ట్ చేసిన <b>.ledger</b> బ్యాకప్ సేవ్ అయింది."), "b");
 }
 
@@ -800,7 +855,7 @@ async function importEncrypted(pkg){
     people = dec.people || []; docs = dec.docs || []; trade = dec.trade || null;
     if (docs.length) indexDocs();
     refresh();
-    say(L("Encrypted backup restored successfully!","ఎన్‌క్రిప్ట్ బ్యాకప్ విజయవంతంగా పునరుద్ధరించబడింది!"), "b");
+    say(L("Encrypted backup restored successfully into Smart Ledger!","ఎన్‌క్రిప్ట్ బ్యాకప్ Smart Ledger లో పునరుద్ధరించబడింది!"), "b");
   } catch(e){
     say(L("Wrong password or corrupted backup file.","తప్పు పాస్‌వర్డ్ లేదా పాడైన బ్యాకప్ ఫైల్."), "b");
   }
@@ -814,7 +869,7 @@ async function initVault(){
   const meta = await DB.get("meta");
   if (!meta){
     lockMode = "setup";
-    $("locktitle").textContent = L("Create Vault Password","పాస్‌వర్డ్ సెట్ చేయండి");
+    $("locktitle").textContent = L("Create Smart Ledger Password","Smart Ledger పాస్‌వర్డ్ సెట్ చేయండి");
     $("lockmsg").textContent = L("Protect your records locally with AES-256 encryption.","మీ డేటాను AES-256 ఎన్‌క్రిప్షన్‌తో సురక్షితంగా ఉంచండి.");
     $("pin2").hidden = false;
     $("go").textContent = L("Create Vault","ప్రారంభించండి");
@@ -828,7 +883,7 @@ function lockNow(){
   sessionPass = null;
   clearTimeout(idleTimer);
   lockMode = "unlock";
-  $("locktitle").textContent = L("Ledger Locked","లెడ్జర్ లాక్ చేయబడింది");
+  $("locktitle").textContent = L("Smart Ledger Locked","Smart Ledger లాక్ చేయబడింది");
   $("lockmsg").textContent = L("Enter your password to decrypt your records.","మీ రికార్డులను తెరవడానికి పాస్‌వర్డ్ నమోదు చేయండి.");
   $("lockmsg").className = "";
   $("pin").value = ""; $("pin2").value = ""; $("rc").value = "";
@@ -857,7 +912,7 @@ $("go").onclick = async () => {
     $("lockmsg").textContent = L("Write this down. It is the ONLY way to recover your data if you forget your password.","దీనిని రాసుకోండి. పాస్‌వర్డ్ మర్చిపోతే డేటా పొందడానికి ఇదే ఏకైక మార్గం.");
     $("pw").hidden = true; $("pin2").hidden = true;
     $("codebox").textContent = tempCode; $("codebox").hidden = false;
-    $("go").textContent = L("I saved it, open Ledger","నేను రాసుకున్నాను, తెరవండి");
+    $("go").textContent = L("I saved it, open Smart Ledger","నేను రాసుకున్నాను, తెరవండి");
     return;
   }
 
@@ -930,7 +985,7 @@ $("eye").onclick = () => {
 };
 
 /* ============================================================================
-   9. WEB SPEECH API (VOICE INPUT) & EVENT WIRING
+   9. WEB SPEECH API (VOICE INPUT), FILTERS & EVENT WIRING
    ============================================================================ */
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 if (SR){
@@ -950,6 +1005,22 @@ if (SR){
 } else {
   $("mic").style.display = "none";
 }
+
+function setFilterMode(mode){
+  statusFilter = mode;
+  $("fAll").classList.toggle("active", mode === "all");
+  $("fDue").classList.toggle("active", mode === "due");
+  $("fPaid").classList.toggle("active", mode === "paid");
+}
+$("fAll").onclick = () => { setFilterMode("all"); ask("Show everyone"); };
+$("fDue").onclick = () => { setFilterMode("due"); ask("Who still owes money?"); };
+$("fPaid").onclick = () => { setFilterMode("paid"); ask("Who paid in full?"); };
+$("searchPeople").oninput = () => {
+  const term = $("searchPeople").value.trim();
+  if (!term) return;
+  const matches = getFilteredPeople();
+  if (matches.length) say(table(matches), "b");
+};
 
 function handleFile(f){
   if (!f) return;
@@ -1002,6 +1073,10 @@ function applyLang(){
   $("ldesc").textContent = L("Drop a CSV, JSON, or .ledger backup file here, or start adding people", "CSV, JSON లేదా .ledger ఫైల్‌ను ఇక్కడ వేయండి");
   $("pick").textContent = L("Choose file", "ఫైల్ ఎంచుకోండి");
   $("sample").textContent = L("Try sample", "నమూనా చూడండి");
+  $("searchPeople").placeholder = L("Filter by name...", "పేరుతో వెతకండి...");
+  $("fAll").textContent = L("All", "అన్నీ");
+  $("fDue").textContent = L("Pending", "బాకీ");
+  $("fPaid").textContent = L("Paid", "చెల్లించినవి");
   $("q").placeholder = L("Ask, or say: Ravi paid 1000 today", "అడగండి: రవి ఈరోజు 1000 ఇచ్చాడు");
   $("send").textContent = L("Send", "పంపు");
   $("spkt").textContent = L("Read answers aloud", "సమాధానాలు చదివి వినిపించు");
@@ -1017,13 +1092,13 @@ function applyLang(){
 
 $("langb").onclick = () => {
   lang = lang === "en" ? "te" : "en";
-  try { localStorage.setItem("ledger_lang", lang); } catch(e){}
+  try { localStorage.setItem("smart_ledger_lang", lang); } catch(e){}
   transition(() => applyLang());
 };
 
 applyLang();
 initVault();
-say(L("Welcome to <b>Ledger</b>. Load a file, tap <b>Try sample</b>, or type a command.", "<b>Ledger</b> కి స్వాగతం. ఫైల్ లోడ్ చేయండి లేదా <b>నమూనా చూడండి</b> నొక్కండి."), "b");
+say(L("Welcome to <b>Smart Ledger</b>. Load a file, tap <b>Try sample</b>, or type a command.", "<b>Smart Ledger</b> కి స్వాగతం. ఫైల్ లోడ్ చేయండి లేదా <b>నమూనా చూడండి</b> నొక్కండి."), "b");
 </script>
 </body>
 </html>
